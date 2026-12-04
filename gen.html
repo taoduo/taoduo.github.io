@@ -114,7 +114,6 @@ h1 {
 <h1>Daily Curated Choices</h1>
 
 <div id="meal">
-    <button id="generate-sweets">🍰 Sweet?</button>
     <button id="pant-button">👖 Pants?</button>
 </div>
 
@@ -251,14 +250,6 @@ window.onclick = function(e) {
     if (e.target === document.getElementById("modal")) {
         closeModal();
     }
-};
-
-document.getElementById("generate-sweets").onclick = () => {
-    const haveSweets = Math.floor(Math.random() * 7) === 0;
-
-    showResult(
-        haveSweets ? "Yes!" : "No"
-    );
 };
 
 document.getElementById("pant-button").onclick = () => {
