@@ -79,28 +79,22 @@ const MASTER_KEY = "$2a$10$OBxmU7a6eu38e/WyoVdhRerNucod.s2WtPl2QPG3J2g5Hca4UZLtW
 
 // Format: [intervalInWeeks, "startDateString"]
 const choreSchedule = {
-    // Mondays
-    "Wash two trays, dish rack": [4, "2026-10-5"],
     // Tuesdays
-    "Laundry: bathmat": [4, "2026-10-6"],
-    "Laundry: duvet": [2, "2026-10-6"],
+    "Laundry: hamper, sleepwear, bedding": [1, "2026-10-3"],
     // Wednesdays
+    "Vacuum": [1, "2026-10-2"],
     // Thursdays
     "Change bath towel": [1, "2026-10-1"],
     // Fridays
     "Check mail": [1, "2026-10-2"],
-    "Vacuum": [1, "2026-10-2"],
     // Saturdays
     "Face exfoliating": [1, "2026-10-3"],
-    "Change shower filter head": [12, "2026-10-3"],
-    "Laundry: hamper, delicate, sleepwear, towels, sheets, pillowcases": [1, "2026-10-3"],
+    // longer intervals
     "Change shaving razor head": [2, "2026-10-27"],
-    "Change toothbrush head": [16, "2026-10-10"],
+    "Rotate mattress": [12, "2026-10-11"],
     "Replace faucet filter": [12, "2026-11-28"],
-    // Sundays
-    "Wipe down surfaces": [4, "2026-10-11"],
-    "Laundry: pants": [3, "2026-10-4"],
-    "Rotate mattress": [12, "2026-10-11"]
+    "Change toothbrush head": [16, "2026-10-10"],
+    "Change shower filter": [12, "2026-10-3"]
 };
 
 let currentTodo = [];
