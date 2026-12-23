@@ -14,119 +14,69 @@ body {
     color: #2b2b2b;
 }
 
-h1 {
-    text-align: center;
-    font-size: 2.5rem;
-    font-weight: 400;
-    letter-spacing: 1px;
-    margin-bottom: 40px;
-}
-
-#meal {
-    text-align: center;
-    margin-bottom: 45px;
-    min-height: 80px;
-}
-
-#meal button {
-    margin: 8px;
-    padding: 14px 28px;
-    font-family: inherit;
-    font-size: 1rem;
-    border-radius: 999px;
-    border: 1px solid #cfc4b4;
-    background: #fffdf8;
-    color: #3b352d;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-#meal button:hover {
-    background: #3b352d;
-    color: #fffdf8;
-    transform: translateY(-2px);
-}
-
 #date {
     text-align: center;
     font-size: 0.95rem;
     color: #777;
     letter-spacing: 1px;
-    margin-bottom: 12px;
+    margin-bottom: 24px;
 }
 
-.modal {
-    display: none;
-    position: fixed;
-    z-index: 1000;
-    inset: 0;
-    background: rgba(0,0,0,0.45);
-}
-
-.modal-content {
-    background: #fffdf8;
-    max-width: 650px;
-    margin: 8vh auto;
-    padding: 35px;
-    border-radius: 14px;
-    border: 1px solid #ddd5c8;
-    box-shadow: 0 15px 40px rgba(0,0,0,.15);
-    position: relative;
-}
-
-.close {
-    position: absolute;
-    right: 20px;
-    top: 15px;
-    font-size: 30px;
-    cursor: pointer;
-    color: #888;
-}
-
-.close:hover {
-    color: black;
-}
-
-#chores {
+#todo-section {
     display: none;
     text-align: center;
     margin-bottom: 30px;
-    padding: 18px;
+    padding: 18px 24px;
     background: #fffdf8;
     border: 1px solid #e2dacd;
     border-radius: 12px;
 }
 
-.reminder-list {
+.todo-list {
     list-style: none;
     padding: 0;
-    margin: 12px 0 0;
+    margin: 0 auto;
+    max-width: 560px;
+    text-align: left;
 }
 
-.reminder-list li {
-    margin: 8px 0;
+.todo-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #efe9de;
+    font-size: 1.05rem;
+}
+
+.todo-item:last-child {
+    border-bottom: none;
+}
+
+.todo-item input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: #3b352d;
+}
+
+.todo-item.removing label {
+    text-decoration: line-through;
+    color: #888;
 }
 </style>
 </head>
 <body>
 <div id="date"></div>
 
-<h1>Daily Curated Choices</h1>
-
-<div id="meal">
-    <button id="pant-button">👖 Pants?</button>
-</div>
-
-<div id="chores"></div>
-
-<div id="modal" class="modal">
-    <div class="modal-content">
-        <span id="close-modal" class="close">&times;</span>
-        <div id="modal-body"></div>
-    </div>
+<div id="todo-section">
+    <ul id="todo-list" class="todo-list"></ul>
 </div>
 
 <script>
+const JSONBIN_URL = "https://api.jsonbin.io/v3/b/6b2b3bc327a63f3294d53f21";
+const MASTER_KEY = "$2a$10$OBxmU7a6eu38e/WyoVdhRerNucod.s2WtPl2QPG3J2g5Hca4UZLtW";
+
 // Format: [intervalInWeeks, "startDateString"]
 const choreSchedule = {
     // Mondays
@@ -153,112 +103,172 @@ const choreSchedule = {
     "Rotate mattress": [12, "2026-10-11"]
 };
 
-const pantsRef = new Date("2026-07-21");
-const pants = ["Green", "Beige", "Blue"];
+let currentTodo = [];
+let currentLastUpdate = null;
+let isSyncing = false;
 
-function getChoreList() {
-    const today = new Date();
-    // Start of today in local time
-    const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+function parseLocalDate(dateStr) {
+    const [year, month, day] = dateStr.split("-").map(Number);
+    return new Date(year, month - 1, day);
+}
 
+function formatLocalDate(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+}
+
+function getTodayMidnight() {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function getChoresForDate(targetMidnight) {
     return Object.entries(choreSchedule)
         .filter(([_, [interval, startDateStr]]) => {
-            // Safely parse "YYYY-MM-DD" as local midnight across all mobile browsers
-            const [year, month, day] = startDateStr.split("-").map(Number);
-            const startMidnight = new Date(year, month - 1, day);
-
-            const diffInTime = todayMidnight - startMidnight;
-            const diffInDays = Math.round(diffInTime / (1000 * 60 * 60 * 24));
-
+            const startMidnight = parseLocalDate(startDateStr);
+            const diffInDays = Math.round((targetMidnight - startMidnight) / (1000 * 60 * 60 * 24));
             return diffInDays >= 0 && diffInDays % (interval * 7) === 0;
         })
         .map(([item]) => item);
 }
 
-function getPantToday() {
-    const today = new Date();
+function renderTodoList() {
+    const section = document.getElementById("todo-section");
+    const list = document.getElementById("todo-list");
 
-    // Monday = 1 ... Friday = 5
-    const day = today.getDay();
+    section.style.display = "block";
+    list.innerHTML = "";
 
-    if (day < 1 || day > 5) return null;
-
-    const weeksElapsed = Math.floor(
-        (today - pantsRef) / (1000 * 60 * 60 * 24 * 7)
-    );
-
-    const rotation = weeksElapsed % 3;
-
-    // Rotate A,B,C together
-    const weekly = [
-        pants[rotation],
-        pants[(rotation + 1) % 3],
-        pants[(rotation + 2) % 3]
-    ];
-
-    // Pattern: A B C A B
-    const pattern = [0, 1, 2, 0, 1];
-
-    return weekly[pattern[day - 1]];
-}
-
-function showReminder(id, title, emoji, items) {
-    const div = document.getElementById(id);
-
-    if (items.length === 0) {
-        div.style.display = "none";
+    if (currentTodo.length === 0) {
+        list.innerHTML = `<li class="todo-item"><span>All caught up — no pending to-do items.</span></li>`;
         return;
     }
 
-    div.innerHTML = `
-        <h2>${emoji} ${title}</h2>
-        <ul class="reminder-list">
-            ${items.map(item => `<li>${item}</li>`).join("")}
-        </ul>
-    `;
+    currentTodo.forEach((item, index) => {
+        const li = document.createElement("li");
+        li.className = "todo-item";
 
-    div.style.display = "block";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.id = `todo-${index}`;
+        checkbox.disabled = isSyncing;
+
+        const label = document.createElement("label");
+        label.htmlFor = `todo-${index}`;
+        label.textContent = item;
+
+        checkbox.addEventListener("change", () => handleTodoCheck(item, li, checkbox));
+
+        li.appendChild(checkbox);
+        li.appendChild(label);
+        list.appendChild(li);
+    });
 }
 
-showReminder(
-    "chores",
-    "Today's Chores",
-    "🧹",
-    getChoreList()
-);
-
-function showModal(html) {
-    document.getElementById("modal-body").innerHTML = html;
-    document.getElementById("modal").style.display = "block";
-}
-
-function showResult(text) {
-    showModal(`
-        <p style="text-align:center;font-size:1.4rem;">
-            ${text}
-        </p>
-    `);
-}
-
-function closeModal() {
-    document.getElementById("modal").style.display = "none";
-}
-
-document.getElementById("close-modal").onclick = closeModal;
-
-window.onclick = function(e) {
-    if (e.target === document.getElementById("modal")) {
-        closeModal();
+async function fetchJsonBin() {
+    const res = await fetch(`${JSONBIN_URL}/latest`, {
+        method: "GET",
+        headers: {
+            "X-Master-Key": MASTER_KEY
+        }
+    });
+    if (!res.ok) {
+        throw new Error(`GET failed (${res.status})`);
     }
-};
+    const data = await res.json();
+    const record = data.record || {};
+    return {
+        last_update: typeof record.last_update === "string" ? record.last_update : null,
+        todo: Array.isArray(record.todo) ? record.todo.map(String) : []
+    };
+}
 
-document.getElementById("pant-button").onclick = () => {
-    const pant = getPantToday();
+async function saveJsonBin(payload) {
+    const res = await fetch(JSONBIN_URL, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json",
+            "X-Master-Key": MASTER_KEY
+        },
+        body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+        throw new Error(`PUT failed (${res.status})`);
+    }
+}
 
-    showResult(
-        pant ?? "It's the weekend!"
-    );
-};
+async function syncTodoWithJsonBin() {
+    const section = document.getElementById("todo-section");
+    section.style.display = "block";
+    isSyncing = true;
+
+    const todayMidnight = getTodayMidnight();
+    const todayStr = formatLocalDate(todayMidnight);
+
+    try {
+        const record = await fetchJsonBin();
+        let todoSet = new Set(record.todo);
+        let needsUpdate = false;
+
+        if (!record.last_update) {
+            getChoresForDate(todayMidnight).forEach(chore => todoSet.add(chore));
+            needsUpdate = true;
+        } else if (record.last_update < todayStr) {
+            const cursor = parseLocalDate(record.last_update);
+            cursor.setDate(cursor.getDate() + 1);
+
+            while (cursor <= todayMidnight) {
+                getChoresForDate(cursor).forEach(chore => todoSet.add(chore));
+                cursor.setDate(cursor.getDate() + 1);
+            }
+            needsUpdate = true;
+        }
+
+        currentTodo = Array.from(todoSet);
+        currentLastUpdate = todayStr;
+
+        if (needsUpdate) {
+            await saveJsonBin({
+                last_update: currentLastUpdate,
+                todo: currentTodo
+            });
+        }
+    } catch (err) {
+        console.error(err);
+    } finally {
+        isSyncing = false;
+        renderTodoList();
+    }
+}
+
+async function handleTodoCheck(itemToRemove, li, checkbox) {
+    if (isSyncing) return;
+
+    const previousTodo = [...currentTodo];
+    const index = currentTodo.indexOf(itemToRemove);
+    if (index === -1) return;
+
+    isSyncing = true;
+    checkbox.disabled = true;
+    li.classList.add("removing");
+
+    currentTodo.splice(index, 1);
+
+    try {
+        await saveJsonBin({
+            last_update: currentLastUpdate || formatLocalDate(getTodayMidnight()),
+            todo: currentTodo
+        });
+    } catch (err) {
+        console.error(err);
+        currentTodo = previousTodo;
+    } finally {
+        isSyncing = false;
+        renderTodoList();
+    }
+}
 
 function updateDate() {
     const today = new Date();
@@ -275,6 +285,7 @@ function updateDate() {
 }
 
 updateDate();
+syncTodoWithJsonBin();
 </script>
 </body>
 </html>
